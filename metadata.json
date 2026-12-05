@@ -1,0 +1,6 @@
+{
+  "name": "LeadPulse",
+  "description": "AI-powered B2B lead research, business analysis, and personalized Gmail outreach system.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

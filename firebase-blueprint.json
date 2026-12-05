@@ -1,0 +1,127 @@
+{
+  "entities": {
+    "Lead": {
+      "title": "Lead",
+      "description": "A B2B business lead with verified Google Places research, Gemini AI analysis, and personalized email outreach state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "businessName": { "type": "string", "description": "Business name" },
+        "email": { "type": "string", "description": "Contact email address (lowercase trimmed)" },
+        "phone": { "type": "string", "description": "Lead phone number" },
+        "website": { "type": "string", "description": "Lead website URL" },
+        "address": { "type": "string", "description": "Street address" },
+        "location": { "type": "string", "description": "City, state, or region" },
+        "category": { "type": "string", "description": "Business category" },
+        "sampleData": { "type": "boolean", "description": "Whether this record is clearly marked sample data" },
+        "duplicateFlag": { "type": "boolean", "description": "Whether this email duplicates another lead" },
+        "duplicateOfEmail": { "type": "string", "description": "Normalized email of duplicate match" },
+        "researchStatus": {
+          "type": "string",
+          "enum": ["PENDING", "RESEARCHING", "ANALYZED", "FAILED"],
+          "description": "Research and AI analysis status"
+        },
+        "emailStatus": {
+          "type": "string",
+          "enum": ["PENDING", "DRAFT_GENERATED", "APPROVED", "SENT", "FAILED", "REPLIED", "UNSUBSCRIBED", "DO_NOT_CONTACT", "DUPLICATE"],
+          "description": "Current outreach status"
+        },
+        "followUpCount": { "type": "integer", "description": "Number of follow-ups sent" },
+        "research": { "type": "object", "description": "Verified Google Places API & public website data" },
+        "aiAnalysis": { "type": "object", "description": "Gemini AI business analysis, recommended services, and personalization facts" },
+        "emailDraft": { "type": "object", "description": "Personalized email subject/body, follow-up draft, delivery metadata, and errors" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "businessName", "email", "sampleData", "duplicateFlag", "researchStatus", "emailStatus", "followUpCount", "createdAt", "updatedAt"]
+    },
+    "EmailAuditLog": {
+      "title": "EmailAuditLog",
+      "description": "Immutable audit log entry for every email sending attempt or safeguard block.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "leadId": { "type": "string", "description": "Associated lead document ID" },
+        "businessName": { "type": "string", "description": "Business name" },
+        "recipientEmail": { "type": "string", "description": "Recipient email address" },
+        "senderEmail": { "type": "string", "description": "Connected Gmail sender address" },
+        "subject": { "type": "string", "description": "Email subject line" },
+        "bodyPreview": { "type": "string", "description": "Short excerpt of the email body" },
+        "deliveryStatus": {
+          "type": "string",
+          "enum": ["SENT", "FAILED", "BLOCKED_SUPPRESSED", "BLOCKED_DUPLICATE", "BLOCKED_LIMIT"],
+          "description": "Delivery or safeguard result"
+        },
+        "emailType": {
+          "type": "string",
+          "enum": ["INITIAL", "FOLLOW_UP"],
+          "description": "Initial outreach or follow-up"
+        },
+        "gmailMessageId": { "type": "string", "description": "Gmail API message ID when sent" },
+        "errorMessage": { "type": "string", "description": "Failure reason when failed or blocked" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "leadId", "businessName", "recipientEmail", "senderEmail", "subject", "deliveryStatus", "emailType", "createdAt"]
+    },
+    "SuppressionEntry": {
+      "title": "SuppressionEntry",
+      "description": "Unsubscribed, negative-reply, or manually suppressed email address that must never be emailed.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "email": { "type": "string", "description": "Suppressed email address (lowercase trimmed)" },
+        "reason": {
+          "type": "string",
+          "enum": ["UNSUBSCRIBED", "NEGATIVE_REPLY", "MANUAL_BLOCK", "BOUNCED"],
+          "description": "Reason for suppression"
+        },
+        "notes": { "type": "string", "description": "Optional notes" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "email", "reason", "createdAt"]
+    },
+    "OutreachSettings": {
+      "title": "OutreachSettings",
+      "description": "User outreach configuration including sending mode, daily limits, follow-up cadence, and enabled services.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "senderName": { "type": "string", "description": "Sender signature name" },
+        "senderTitle": { "type": "string", "description": "Sender signature role or title" },
+        "connectedGmail": { "type": "string", "description": "Connected Gmail email address" },
+        "sendingEnabled": { "type": "boolean", "description": "Master switch; must be enabled before sending any email" },
+        "sendingMode": {
+          "type": "string",
+          "enum": ["MANUAL_APPROVAL", "AUTOMATIC"],
+          "description": "Manual review vs automatic individual sending"
+        },
+        "dailySendLimit": { "type": "integer", "description": "Max emails sent per day" },
+        "sendIntervalSeconds": { "type": "integer", "description": "Delay in seconds between individual sends" },
+        "followUpAfterDays": { "type": "integer", "description": "Days without reply before flagging follow-up" },
+        "analyzeWebsitesEnabled": { "type": "boolean", "description": "Whether to fetch public website metadata during research" },
+        "enabledServices": { "type": "array", "description": "List of user creative services available for AI recommendation" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "senderName", "senderTitle", "sendingEnabled", "sendingMode", "dailySendLimit", "sendIntervalSeconds", "followUpAfterDays", "analyzeWebsitesEnabled", "enabledServices", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/leads/{leadId}": {
+      "schema": { "$ref": "#/entities/Lead" },
+      "description": "User-owned business leads with nested research, AI analysis, and email draft objects."
+    },
+    "/users/{userId}/emailLogs/{logId}": {
+      "schema": { "$ref": "#/entities/EmailAuditLog" },
+      "description": "Append-only email sending audit trail scoped to the authenticated user."
+    },
+    "/users/{userId}/suppression/{entryId}": {
+      "schema": { "$ref": "#/entities/SuppressionEntry" },
+      "description": "User-managed suppression and unsubscribe email list."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/OutreachSettings" },
+      "description": "User outreach configuration document (outreach_config)."
+    }
+  }
+}

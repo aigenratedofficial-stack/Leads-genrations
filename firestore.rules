@@ -1,0 +1,240 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidResearch(r) {
+      return r is map &&
+        r.keys().hasOnly([
+          'source', 'placeId', 'googleMapsUrl', 'verifiedAddress', 'verifiedPhone',
+          'verifiedWebsite', 'googleRating', 'reviewCount', 'openingHours',
+          'businessDescription', 'websiteSummary'
+        ]) &&
+        (!('source' in r) || (r.source is string && r.source.size() <= 200)) &&
+        (!('placeId' in r) || (r.placeId is string && r.placeId.size() <= 200)) &&
+        (!('googleMapsUrl' in r) || (r.googleMapsUrl is string && r.googleMapsUrl.size() <= 500)) &&
+        (!('verifiedAddress' in r) || (r.verifiedAddress is string && r.verifiedAddress.size() <= 400)) &&
+        (!('verifiedPhone' in r) || (r.verifiedPhone is string && r.verifiedPhone.size() <= 60)) &&
+        (!('verifiedWebsite' in r) || (r.verifiedWebsite is string && r.verifiedWebsite.size() <= 500)) &&
+        (!('googleRating' in r) || (r.googleRating is number && r.googleRating >= -1.0 && r.googleRating <= 5.0)) &&
+        (!('reviewCount' in r) || (r.reviewCount is int && r.reviewCount >= -1 && r.reviewCount <= 10000000)) &&
+        (!('openingHours' in r) || (r.openingHours is string && r.openingHours.size() <= 1000)) &&
+        (!('businessDescription' in r) || (r.businessDescription is string && r.businessDescription.size() <= 1500)) &&
+        (!('websiteSummary' in r) || (r.websiteSummary is string && r.websiteSummary.size() <= 2000));
+    }
+
+    function isValidAiAnalysis(a) {
+      return a is map &&
+        a.keys().hasOnly([
+          'businessType', 'productsServices', 'marketingNeeds', 'visualContentNeeds',
+          'problemsSolved', 'summary', 'recommendedServices', 'personalizationFacts'
+        ]) &&
+        (!('businessType' in a) || (a.businessType is string && a.businessType.size() <= 300)) &&
+        (!('productsServices' in a) || (a.productsServices is string && a.productsServices.size() <= 1000)) &&
+        (!('marketingNeeds' in a) || (a.marketingNeeds is string && a.marketingNeeds.size() <= 1200)) &&
+        (!('visualContentNeeds' in a) || (a.visualContentNeeds is string && a.visualContentNeeds.size() <= 1200)) &&
+        (!('problemsSolved' in a) || (a.problemsSolved is string && a.problemsSolved.size() <= 1200)) &&
+        (!('summary' in a) || (a.summary is string && a.summary.size() <= 2000)) &&
+        (!('recommendedServices' in a) || (a.recommendedServices is list && a.recommendedServices.size() <= 10 && (a.recommendedServices.size() == 0 || a.recommendedServices[0] is string))) &&
+        (!('personalizationFacts' in a) || (a.personalizationFacts is list && a.personalizationFacts.size() <= 15 && (a.personalizationFacts.size() == 0 || a.personalizationFacts[0] is string)));
+    }
+
+    function isValidEmailDraft(e) {
+      return e is map &&
+        e.keys().hasOnly([
+          'subject', 'body', 'followUpSubject', 'followUpBody',
+          'lastError', 'lastSentMessageId', 'sentAtEpochMs', 'lastFollowUpAtEpochMs'
+        ]) &&
+        (!('subject' in e) || (e.subject is string && e.subject.size() <= 300)) &&
+        (!('body' in e) || (e.body is string && e.body.size() <= 8000)) &&
+        (!('followUpSubject' in e) || (e.followUpSubject is string && e.followUpSubject.size() <= 300)) &&
+        (!('followUpBody' in e) || (e.followUpBody is string && e.followUpBody.size() <= 8000)) &&
+        (!('lastError' in e) || (e.lastError is string && e.lastError.size() <= 1000)) &&
+        (!('lastSentMessageId' in e) || (e.lastSentMessageId is string && e.lastSentMessageId.size() <= 200)) &&
+        (!('sentAtEpochMs' in e) || (e.sentAtEpochMs is int && e.sentAtEpochMs >= 0)) &&
+        (!('lastFollowUpAtEpochMs' in e) || (e.lastFollowUpAtEpochMs is int && e.lastFollowUpAtEpochMs >= 0));
+    }
+
+    function isValidLead(d, userId) {
+      return d.userId == userId &&
+        d.businessName is string && d.businessName.size() >= 1 && d.businessName.size() <= 200 &&
+        d.email is string && d.email.size() <= 254 &&
+        d.sampleData is bool &&
+        d.duplicateFlag is bool &&
+        d.researchStatus in ['PENDING', 'RESEARCHING', 'ANALYZED', 'FAILED'] &&
+        d.emailStatus in [
+          'PENDING', 'DRAFT_GENERATED', 'APPROVED', 'SENT', 'FAILED',
+          'REPLIED', 'UNSUBSCRIBED', 'DO_NOT_CONTACT', 'DUPLICATE'
+        ] &&
+        d.followUpCount is int && d.followUpCount >= 0 && d.followUpCount <= 20 &&
+        d.createdAt is timestamp && d.createdAt <= request.time &&
+        d.updatedAt is timestamp && d.updatedAt <= request.time &&
+        (!('phone' in d) || (d.phone is string && d.phone.size() <= 50)) &&
+        (!('website' in d) || (d.website is string && d.website.size() <= 500)) &&
+        (!('address' in d) || (d.address is string && d.address.size() <= 400)) &&
+        (!('location' in d) || (d.location is string && d.location.size() <= 200)) &&
+        (!('category' in d) || (d.category is string && d.category.size() <= 120)) &&
+        (!('duplicateOfEmail' in d) || (d.duplicateOfEmail is string && d.duplicateOfEmail.size() <= 254)) &&
+        (!('research' in d) || isValidResearch(d.research)) &&
+        (!('aiAnalysis' in d) || isValidAiAnalysis(d.aiAnalysis)) &&
+        (!('emailDraft' in d) || isValidEmailDraft(d.emailDraft));
+    }
+
+    function isValidEmailLog(d, userId) {
+      return d.userId == userId &&
+        d.leadId is string && d.leadId.size() >= 1 && d.leadId.size() <= 128 &&
+        d.businessName is string && d.businessName.size() >= 1 && d.businessName.size() <= 200 &&
+        d.recipientEmail is string && d.recipientEmail.size() >= 1 && d.recipientEmail.size() <= 254 &&
+        d.senderEmail is string && d.senderEmail.size() <= 254 &&
+        d.subject is string && d.subject.size() >= 1 && d.subject.size() <= 300 &&
+        d.deliveryStatus in ['SENT', 'FAILED', 'BLOCKED_SUPPRESSED', 'BLOCKED_DUPLICATE', 'BLOCKED_LIMIT'] &&
+        d.emailType in ['INITIAL', 'FOLLOW_UP'] &&
+        d.createdAt is timestamp && d.createdAt <= request.time &&
+        (!('bodyPreview' in d) || (d.bodyPreview is string && d.bodyPreview.size() <= 1000)) &&
+        (!('gmailMessageId' in d) || (d.gmailMessageId is string && d.gmailMessageId.size() <= 200)) &&
+        (!('errorMessage' in d) || (d.errorMessage is string && d.errorMessage.size() <= 1000));
+    }
+
+    function isValidSuppressionEntry(d, userId) {
+      return d.userId == userId &&
+        d.email is string && d.email.size() >= 3 && d.email.size() <= 254 &&
+        d.reason in ['UNSUBSCRIBED', 'NEGATIVE_REPLY', 'MANUAL_BLOCK', 'BOUNCED'] &&
+        d.createdAt is timestamp && d.createdAt <= request.time &&
+        (!('notes' in d) || (d.notes is string && d.notes.size() <= 500));
+    }
+
+    function isValidSettings(d, userId) {
+      return d.userId == userId &&
+        d.senderName is string && d.senderName.size() >= 1 && d.senderName.size() <= 100 &&
+        d.senderTitle is string && d.senderTitle.size() <= 120 &&
+        (!('connectedGmail' in d) || (d.connectedGmail is string && d.connectedGmail.size() <= 254)) &&
+        d.sendingEnabled is bool &&
+        d.sendingMode in ['MANUAL_APPROVAL', 'AUTOMATIC'] &&
+        d.dailySendLimit is int && d.dailySendLimit >= 1 && d.dailySendLimit <= 500 &&
+        d.sendIntervalSeconds is int && d.sendIntervalSeconds >= 5 && d.sendIntervalSeconds <= 3600 &&
+        d.followUpAfterDays is int && d.followUpAfterDays >= 1 && d.followUpAfterDays <= 60 &&
+        d.analyzeWebsitesEnabled is bool &&
+        d.enabledServices is list && d.enabledServices.size() <= 15 &&
+        (d.enabledServices.size() == 0 || d.enabledServices[0] is string) &&
+        d.createdAt is timestamp && d.createdAt <= request.time &&
+        d.updatedAt is timestamp && d.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/leads/{leadId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(leadId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(leadId) &&
+        request.resource.data.keys().hasAll([
+          'userId', 'businessName', 'email', 'sampleData', 'duplicateFlag',
+          'researchStatus', 'emailStatus', 'followUpCount', 'createdAt', 'updatedAt'
+        ]) &&
+        request.resource.data.keys().hasOnly([
+          'userId', 'businessName', 'email', 'phone', 'website', 'address', 'location',
+          'category', 'sampleData', 'duplicateFlag', 'duplicateOfEmail',
+          'researchStatus', 'emailStatus', 'followUpCount',
+          'research', 'aiAnalysis', 'emailDraft', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidLead(request.resource.data, userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(leadId) &&
+        isValidLead(request.resource.data, userId) &&
+        request.resource.data.userId == resource.data.userId &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'businessName', 'email', 'phone', 'website', 'address', 'location',
+          'category', 'duplicateFlag', 'duplicateOfEmail',
+          'researchStatus', 'research', 'aiAnalysis',
+          'emailStatus', 'emailDraft', 'followUpCount', 'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(leadId);
+    }
+
+    match /users/{userId}/emailLogs/{logId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(logId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(logId) &&
+        request.resource.data.keys().hasAll([
+          'userId', 'leadId', 'businessName', 'recipientEmail', 'senderEmail',
+          'subject', 'deliveryStatus', 'emailType', 'createdAt'
+        ]) &&
+        request.resource.data.keys().hasOnly([
+          'userId', 'leadId', 'businessName', 'recipientEmail', 'senderEmail',
+          'subject', 'bodyPreview', 'deliveryStatus', 'emailType',
+          'gmailMessageId', 'errorMessage', 'createdAt'
+        ]) &&
+        isValidEmailLog(request.resource.data, userId);
+
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(logId);
+    }
+
+    match /users/{userId}/suppression/{entryId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(entryId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(entryId) &&
+        request.resource.data.keys().hasAll(['userId', 'email', 'reason', 'createdAt']) &&
+        request.resource.data.keys().hasOnly(['userId', 'email', 'reason', 'notes', 'createdAt']) &&
+        isValidSuppressionEntry(request.resource.data, userId);
+
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(entryId);
+    }
+
+    match /users/{userId}/settings/{settingId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(settingId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(settingId) &&
+        request.resource.data.keys().hasAll([
+          'userId', 'senderName', 'senderTitle', 'sendingEnabled', 'sendingMode',
+          'dailySendLimit', 'sendIntervalSeconds', 'followUpAfterDays',
+          'analyzeWebsitesEnabled', 'enabledServices', 'createdAt', 'updatedAt'
+        ]) &&
+        request.resource.data.keys().hasOnly([
+          'userId', 'senderName', 'senderTitle', 'connectedGmail',
+          'sendingEnabled', 'sendingMode', 'dailySendLimit',
+          'sendIntervalSeconds', 'followUpAfterDays', 'analyzeWebsitesEnabled',
+          'enabledServices', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidSettings(request.resource.data, userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(settingId) &&
+        isValidSettings(request.resource.data, userId) &&
+        request.resource.data.userId == resource.data.userId &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'senderName', 'senderTitle', 'connectedGmail', 'sendingEnabled',
+          'sendingMode', 'dailySendLimit', 'sendIntervalSeconds',
+          'followUpAfterDays', 'analyzeWebsitesEnabled', 'enabledServices',
+          'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(settingId);
+    }
+  }
+}
